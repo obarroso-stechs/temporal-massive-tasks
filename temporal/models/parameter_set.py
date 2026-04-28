@@ -1,5 +1,7 @@
 from dataclasses import dataclass, field
 
+from temporal.models.execution_config import ExecutionConfiguration
+
 
 ParameterValue = str | bool | int | float
 
@@ -10,6 +12,7 @@ class UpdateParameterSet:
 
     serialNumber: str
     parameters: dict[str, ParameterValue]
+    config: ExecutionConfiguration = field(default_factory=ExecutionConfiguration)
 
     def __post_init__(self) -> None:
         if not self.serialNumber or not self.serialNumber.strip():
@@ -29,6 +32,7 @@ class ParameterSetBatchInput:
     items: list[UpdateParameterSet]
     processed_count: int = 0
     device_statuses: dict[str, str] = field(default_factory=dict)
+    config: ExecutionConfiguration = field(default_factory=ExecutionConfiguration)
 
 
 @dataclass

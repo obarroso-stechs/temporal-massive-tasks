@@ -44,11 +44,20 @@ class ParameterSetChildWorkflow:
         # Pause point between activities
         await workflow.wait_condition(lambda: not self._paused)
 
+        activity_timeouts = input.config.activity
+        retry_configuration = input.config.retry
         result = await workflow.execute_activity(
             set_parameter_value_parameter_set,
             input,
-            start_to_close_timeout=timedelta(seconds=60),
-            retry_policy=RetryPolicy(maximum_attempts=5),
+            start_to_close_timeout=activity_timeouts.start_to_close_timeout,
+            schedule_to_start_timeout=activity_timeouts.schedule_to_start_timeout,
+            heartbeat_timeout=activity_timeouts.heartbeat_timeout,
+            retry_policy=RetryPolicy(
+                initial_interval=retry_configuration.initial_interval,
+                backoff_coefficient=retry_configuration.backoff_coefficient,
+                maximum_interval=retry_configuration.maximum_interval,
+                maximum_attempts=retry_configuration.maximum_attempts,
+            ),
         )
 
         return ParameterSetResult(

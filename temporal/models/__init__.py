@@ -4,6 +4,7 @@ from .firmware import (
     FirmwareUpdateResult,
     UpdateFirmware,
 )
+
 from .parameter_update import (
     ParameterUpdateBatchInput,
     ParameterUpdateResult,
@@ -14,6 +15,18 @@ from .parameter_set import (
     ParameterSetResult,
     UpdateParameterSet,
 )
+from .get_parameter_values import (
+    GetParameterValuesInput,
+    GetParameterValuesBatchInput,
+    GetParameterValuesResult,
+)
+from .execution_config import (
+    ActivityTimeouts,
+    BatchConfiguration,
+    ExecutionConfiguration,
+    RetryConfiguration,
+)
+
 
 __all__ = [
     "UpdateFirmware",
@@ -26,4 +39,11 @@ __all__ = [
     "UpdateParameterSet",
     "ParameterSetBatchInput",
     "ParameterSetResult",
+    "GetParameterValuesInput",
+    "GetParameterValuesBatchInput",
+    "GetParameterValuesResult",
+    "ActivityTimeouts",
+    "BatchConfiguration",
+    "ExecutionConfiguration",
+    "RetryConfiguration",
 ]

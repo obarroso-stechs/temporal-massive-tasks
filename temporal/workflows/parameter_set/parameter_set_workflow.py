@@ -21,7 +21,6 @@ with workflow.unsafe.imports_passed_through():
         upsert_device_status,
     )
 
-BATCH_SIZE = 50
 
 
 def _sanitize_error_detail(exc: BaseException) -> str:
@@ -88,6 +87,9 @@ class ParameterSetBatchWorkflow:
                 start_to_close_timeout=timedelta(seconds=10),
             )
 
+        execution_configuration = input.config
+        batch_configuration = execution_configuration.batch
+        retry_configuration = execution_configuration.retry
         results: List[Union[ParameterSetResult, str]] = []
         remaining = list(input.items)
 
@@ -95,13 +97,13 @@ class ParameterSetBatchWorkflow:
             if self._paused:
                 await workflow.wait_condition(lambda: not self._paused)
 
-            batch = remaining[:BATCH_SIZE]
-            remaining = remaining[BATCH_SIZE:]
+            batch = remaining[:batch_configuration.batch_size]
+            remaining = remaining[batch_configuration.batch_size:]
 
             for item in batch:
                 self._device_statuses[item.serialNumber] = "RUNNING"
 
-            batch_results = await self._execute_batch(batch)
+            batch_results = await self._execute_batch(batch, retry_configuration)
             results.extend(batch_results)
 
             if remaining and workflow.info().is_continue_as_new_suggested():
@@ -114,6 +116,7 @@ class ParameterSetBatchWorkflow:
                         items=remaining,
                         processed_count=self._processed,
                         device_statuses=self._device_statuses,
+                        config=execution_configuration,
                     )
                 )
 
@@ -130,8 +133,8 @@ class ParameterSetBatchWorkflow:
     async def _execute_batch(
         self,
         batch: List[UpdateParameterSet],
+        retry_configuration,
     ) -> List[Union[ParameterSetResult, str]]:
-        """Lanza N child workflows en paralelo y actualiza estado por completion."""
         parent_id = workflow.info().workflow_id
 
         async def run_one(
@@ -144,7 +147,12 @@ class ParameterSetBatchWorkflow:
                     item,
                     id=f"{parent_id}-{item.serialNumber}",
                     task_queue=TEMPORAL_TASK_QUEUE,
-                    retry_policy=RetryPolicy(maximum_attempts=5),
+                    retry_policy=RetryPolicy(
+                        initial_interval=retry_configuration.initial_interval,
+                        backoff_coefficient=retry_configuration.backoff_coefficient,
+                        maximum_interval=retry_configuration.maximum_interval,
+                        maximum_attempts=retry_configuration.maximum_attempts,
+                    ),
                 )
                 return idx, result
             except BaseException as exc:

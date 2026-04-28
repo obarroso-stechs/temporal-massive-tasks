@@ -1,4 +1,7 @@
 from dataclasses import dataclass, field
+from typing import List
+
+from temporal.models.execution_config import ExecutionConfiguration
 
 
 @dataclass
@@ -7,6 +10,7 @@ class UpdateFirmware:
 
     filename: str
     serialNumber: str
+    config: ExecutionConfiguration = field(default_factory=ExecutionConfiguration)
 
     def __post_init__(self) -> None:
         missing = [
@@ -34,7 +38,9 @@ class FirmwareUpdateBatchInput:
 
     items: list[UpdateFirmware]
     processed_count: int = 0
+
     device_statuses: dict = field(default_factory=dict)
+    config: ExecutionConfiguration = field(default_factory=ExecutionConfiguration)
 
 
 @dataclass
