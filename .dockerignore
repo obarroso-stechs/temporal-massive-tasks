@@ -1,0 +1,12 @@
+.git
+.venv
+__pycache__
+*.pyc
+node_modules
+frontend/node_modules
+frontend/dist
+reports_output
+.claude
+.env
+*.egg-info
+nbi_cli

@@ -1,81 +1,36 @@
-"""Database infrastructure: engines, sessions, transaction context manager and @atomic decorator."""
+"""Database infrastructure: async engine, sessions and @atomic decorator."""
 
 from __future__ import annotations
 
 import logging
 from collections.abc import Awaitable, Callable
-from contextlib import contextmanager
 from functools import wraps
-from typing import Any, Generator
+from typing import Any
 
-from sqlalchemy import create_engine
 from sqlalchemy.ext.asyncio import AsyncSession, create_async_engine, async_sessionmaker
-from sqlalchemy.orm import DeclarativeBase, Session, scoped_session, sessionmaker
+from sqlalchemy.orm import DeclarativeBase
 
-from configurations.database import DATABASE_URL, SYNC_DATABASE_URL
+from configurations.database import DATABASE_URL
 
 logger = logging.getLogger(__name__)
 
-# ── Engines ───────────────────────────────────────────────────────────────────
+# ── Engine ────────────────────────────────────────────────────────────────────
 
 _async_engine = create_async_engine(DATABASE_URL, echo=False)
-_sync_engine = create_engine(SYNC_DATABASE_URL, echo=False, pool_pre_ping=True)
 
-# ── Session factories ──────────────────────────────────────────────────────────
+# ── Session factory ───────────────────────────────────────────────────────────
 
-# Async session for FastAPI routes
 AsyncSessionLocal: async_sessionmaker[AsyncSession] = async_sessionmaker(
     bind=_async_engine,
     expire_on_commit=False,
     autoflush=False,
 )
 
-# Sync scoped session for Temporal activities (thread-local, one per thread in ThreadPoolExecutor)
-_sync_session_factory = sessionmaker(bind=_sync_engine, autocommit=False, autoflush=False, expire_on_commit=False)
-
 
 # ── ORM Base ──────────────────────────────────────────────────────────────────
 
 class Base(DeclarativeBase):
     pass
-
-
-# ── DbBase: holds the scoped session registry ─────────────────────────────────
-
-class DbBase:
-    """Namespace that holds the scoped sync session registry.
-
-    Use get_sync_session() to obtain the current thread's Session instance.
-    The @atomic decorator manages the transaction lifecycle and injects the
-    session into decorated repository methods via the `session` keyword arg.
-    """
-
-    _scoped: scoped_session[Session] = scoped_session(_sync_session_factory)
-
-
-def get_sync_session() -> Session:
-    """Return the current thread-local Session (creates one if needed)."""
-    return DbBase._scoped()
-
-
-# ── Transaction context manager ───────────────────────────────────────────────
-
-@contextmanager
-def transaction() -> Generator[Session, None, None]:
-    """Open a transaction on the current thread-local session.
-
-    Yields the Session, commits on success, rolls back and re-raises on
-    exception, and always removes the session from the scoped registry.
-    """
-    session = DbBase._scoped()
-    try:
-        yield session
-        DbBase._scoped.commit()
-    except Exception:
-        DbBase._scoped.rollback()
-        raise
-    finally:
-        DbBase._scoped.remove()
 
 
 def async_atomic(function: Callable[..., Awaitable[Any]]):

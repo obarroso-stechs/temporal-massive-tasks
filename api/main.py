@@ -8,8 +8,11 @@ from fastapi import FastAPI
 import uvicorn
 
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
+API_DIR = Path(__file__).resolve().parent
 if str(PROJECT_ROOT) not in sys.path:
     sys.path.insert(0, str(PROJECT_ROOT))
+if str(API_DIR) not in sys.path:
+    sys.path.insert(0, str(API_DIR))
 
 from db.base import Base, _async_engine
 from api.dependencies.temporal import create_temporal_client
@@ -47,4 +50,8 @@ app.include_router(tasks_router)
 
 
 if __name__ == "__main__":
-    uvicorn.run("main:app", host="0.0.0.0", port=23200, reload=True)
+    from configurations.env import env
+
+    api_host = env.str("API_HOST", "0.0.0.0")
+    api_port = env.int("API_PORT", 23200)
+    uvicorn.run("main:app", host=api_host, port=api_port, reload=True)

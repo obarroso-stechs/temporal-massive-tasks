@@ -10,11 +10,13 @@ PROJECT_ROOT = Path(__file__).resolve().parent.parent
 if str(PROJECT_ROOT) not in sys.path:
     sys.path.insert(0, str(PROJECT_ROOT))
 
-from configurations.database import SYNC_DATABASE_URL
+from configurations.database import DATABASE_URL
 from db.base import Base
 
+_SYNC_URL = DATABASE_URL.replace("+asyncpg", "+psycopg2")
+
 config = context.config
-config.set_main_option("sqlalchemy.url", SYNC_DATABASE_URL)
+config.set_main_option("sqlalchemy.url", _SYNC_URL)
 
 if config.config_file_name is not None:
     fileConfig(config.config_file_name)

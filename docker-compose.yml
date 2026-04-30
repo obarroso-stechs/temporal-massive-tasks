@@ -1,0 +1,79 @@
+services:
+  api:
+    build:
+      context: .
+      dockerfile: docker/Dockerfile
+      target: api
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    env_file:
+      - docker/api.conf
+      - docker/temporal.conf
+      - docker/db.conf
+      - docker/nbi.conf
+    environment:
+      - DATABASE_URL=postgresql+asyncpg://${POSTGRES_USER:-postgres}:${POSTGRES_PASSWORD:-1234}@${POSTGRES_HOST:-postgres}:${POSTGRES_PORT:-5432}/${POSTGRES_DB:-temporal_tasks}
+    ports:
+      - "${API_PORT:-23200}:${API_PORT:-23200}"
+    depends_on:
+      - temporal
+      - postgres
+
+  worker:
+    build:
+      context: .
+      dockerfile: docker/Dockerfile
+      target: worker
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    env_file:
+      - docker/temporal.conf
+      - docker/db.conf
+      - docker/nbi.conf
+    environment:
+      - DATABASE_URL=postgresql+asyncpg://${POSTGRES_USER:-postgres}:${POSTGRES_PASSWORD:-1234}@${POSTGRES_HOST:-postgres}:${POSTGRES_PORT:-5432}/${POSTGRES_DB:-temporal_tasks}
+    deploy:
+      replicas: ${WORKER_REPLICAS:-1}
+    depends_on:
+      - temporal
+      - postgres
+
+  temporal:
+    image: temporalio/auto-setup:latest
+    env_file:
+      - docker/temporal.conf
+      - docker/db.conf
+    environment:
+      - DB=postgres12
+      - DB_PORT=${POSTGRES_PORT:-5432}
+      - POSTGRES_PWD=${POSTGRES_PASSWORD:-1234}
+      - POSTGRES_SEEDS=${POSTGRES_HOST:-postgres}
+    ports:
+      - "7233:7233"
+    depends_on:
+      - postgres
+
+  frontend:
+    build:
+      context: .
+      dockerfile: docker/Dockerfile
+      target: frontend
+    env_file:
+      - docker/api.conf
+      - docker/frontend.conf
+    ports:
+      - "${FRONTEND_PORT:-80}:${FRONTEND_PORT:-80}"
+    depends_on:
+      - api
+
+  postgres:
+    image: postgres:16
+    env_file:
+      - docker/db.conf
+    ports:
+      - "${POSTGRES_HOST_PORT:-5433}:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+
+volumes:
+  pgdata:
