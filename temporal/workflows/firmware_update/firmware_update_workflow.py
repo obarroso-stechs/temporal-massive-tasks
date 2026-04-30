@@ -100,7 +100,6 @@ class FirmwareUpdateBatchWorkflow:
 
         execution_configuration = input.config
         batch_configuration = execution_configuration.batch
-        retry_configuration = execution_configuration.retry
         results: List[Union[FirmwareUpdateResult, str]] = []
         remaining = list(input.items)
 
@@ -114,7 +113,7 @@ class FirmwareUpdateBatchWorkflow:
             for item in batch:
                 self._device_statuses[item.serialNumber] = "RUNNING"
 
-            batch_results = await self._execute_batch(batch, retry_configuration)
+            batch_results = await self._execute_batch(batch)
             results.extend(batch_results)
 
             if remaining and workflow.info().is_continue_as_new_suggested():
@@ -144,7 +143,6 @@ class FirmwareUpdateBatchWorkflow:
     async def _execute_batch(
         self,
         batch: List[UpdateFirmware],
-        retry_configuration,
     ) -> List[Union[FirmwareUpdateResult, str]]:
         parent_id = workflow.info().workflow_id
 
@@ -158,12 +156,6 @@ class FirmwareUpdateBatchWorkflow:
                     item,
                     id=f"{parent_id}-{item.serialNumber}",
                     task_queue=TEMPORAL_TASK_QUEUE,
-                    retry_policy=RetryPolicy(
-                        initial_interval=retry_configuration.initial_interval,
-                        backoff_coefficient=retry_configuration.backoff_coefficient,
-                        maximum_interval=retry_configuration.maximum_interval,
-                        maximum_attempts=retry_configuration.maximum_attempts,
-                    ),
                 )
                 return idx, result
             except BaseException as exc:
